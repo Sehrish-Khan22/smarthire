@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Dashboard - SmartHire</title>
+</head>
+<body>
+    <h2>Welcome, {{ username }} ({{ role }})</h2>
+    <p><a href="/logout">Logout</a></p>
+    {% if ai_error %}
+        <p style="color: red;"><strong>AI Notice:</strong> {{ ai_error }}</p>
+    {% endif %}
+    <hr>
+
+    {% if role == 'Recruiter' %}
+        <h3>Your Posted Jobs</h3>
+        <p><a href="/jobs/create">+ Post a New Job</a></p>
+        {% if jobs %}
+            <table border="1" cellpadding="8" cellspacing="0">
+                <tr>
+                    <th>Title</th>
+                    <th>Required Skills</th>
+                    <th>Min Exp (Years)</th>
+                    <th>Status</th>
+                    <th>Actions</th>
+                </tr>
+                {% for job in jobs %}
+                <tr>
+                    <td>{{ job['title'] }}</td>
+                    <td>{{ job['required_skills'] }}</td>
+                    <td>{{ job['min_experience'] }}</td>
+                    <td><strong>{{ job['status'] }}</strong></td>
+                    <td>
+                        <a href="/jobs/edit/{{ job['id'] }}">Edit</a> |
+                        {% if job['status'] == 'Open' %}
+                            <a href="/jobs/close/{{ job['id'] }}">Close</a> |
+                        {% endif %}
+                        <a href="/jobs/delete/{{ job['id'] }}" onclick="return confirm('Delete this job?');">Delete</a>
+                    </td>
+                </tr>
+                {% endfor %}
+            </table>
+        {% else %}
+            <p>You haven't posted any jobs yet.</p>
+        {% endif %}
+
+        <h3>Received Applications & AI Match Scores</h3>
+        {% if applications %}
+            <table border="1" cellpadding="8" cellspacing="0">
+                <tr>
+                    <th>Applicant</th>
+                    <th>Job</th>
+                    <th>Resume</th>
+                    <th>Match Score</th>
+                    <th>Actions</th>
+                </tr>
+                {% for item in applications %}
+                <tr>
+                    <td>{{ item['applicant_name'] }}</td>
+                    <td>{{ item['job_title'] }}</td>
+                    <td>{{ item['filename'] }}</td>
+                    <td>
+                        {% if item['match_score'] is not none %}
+                            <strong>{{ item['match_score'] }}/100</strong>
+                        {% else %}
+                            Pending
+                        {% endif %}
+                    </td>
+                    <td>
+                        <a href="/applications/{{ item['id'] }}/analyze">Run / Re-run AI Analysis</a> |
+                        <a href="/applications/{{ item['id'] }}">View Details & Questions</a>
+                    </td>
+                </tr>
+                {% endfor %}
+            </table>
+        {% else %}
+            <p>No applications received for your jobs yet.</p>
+        {% endif %}
+
+    {% else %}
+        <h3>Open Jobs Available</h3>
+        {% if jobs %}
+            {% for job in jobs %}
+                <div style="border: 1px solid #ccc; padding: 12px; margin-bottom: 12px;">
+                    <h4>{{ job['title'] }}</h4>
+                    <p><strong>Description:</strong> {{ job['description'] }}</p>
+                    <p><strong>Required Skills:</strong> {{ job['required_skills'] }}</p>
+                    <p><strong>Minimum Experience:</strong> {{ job['min_experience'] }} year(s)</p>
+                    <p><a href="/jobs/apply/{{ job['id'] }}">Apply Now (Upload Resume)</a></p>
+                </div>
+            {% endfor %}
+        {% else %}
+            <p>No open jobs available right now.</p>
+        {% endif %}
+
+        <h3>Your Applications & Resume Feedback</h3>
+        {% if applications %}
+            <table border="1" cellpadding="8" cellspacing="0">
+                <tr>
+                    <th>Job Title</th>
+                    <th>Resume File</th>
+                    <th>Match Score</th>
+                    <th>Details</th>
+                </tr>
+                {% for item in applications %}
+                <tr>
+                    <td>{{ item['job_title'] }}</td>
+                    <td>{{ item['filename'] }}</td>
+                    <td>
+                        {% if item['match_score'] is not none %}
+                            <strong>{{ item['match_score'] }}/100</strong>
+                        {% else %}
+                            Pending AI Score
+                        {% endif %}
+                    </td>
+                    <td><a href="/applications/{{ item['id'] }}">View Feedback</a></td>
+                </tr>
+                {% endfor %}
+            </table>
+        {% else %}
+            <p>You haven't applied to any jobs yet.</p>
+        {% endif %}
+    {% endif %}
+</body>
+</html>

@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Edit Job - SmartHire</title>
+</head>
+<body>
+    <h2>Edit Job Posting</h2>
+    <form method="POST">
+        <label>Job Title:</label><br>
+        <input type="text" name="title" value="{{ job['title'] }}" required><br><br>
+
+        <label>Job Description:</label><br>
+        <textarea name="description" rows="5" cols="40" required>{{ job['description'] }}</textarea><br><br>
+
+        <label>Required Skills:</label><br>
+        <input type="text" name="required_skills" value="{{ job['required_skills'] }}" required><br><br>
+
+        <label>Minimum Experience (in years):</label><br>
+        <input type="number" name="min_experience" min="0" value="{{ job['min_experience'] }}" required><br><br>
+
+        <label>Status:</label><br>
+        <select name="status">
+            <option value="Open" {% if job['status'] == 'Open' %}selected{% endif %}>Open</option>
+            <option value="Closed" {% if job['status'] == 'Closed' %}selected{% endif %}>Closed</option>
+        </select><br><br>
+
+        <button type="submit">Save Changes</button>
+    </form>
+    <p><a href="/">Back to Dashboard</a></p>
+</body>
+</html> 

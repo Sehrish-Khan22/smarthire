@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Apply for {{ job['title'] }} - SmartHire</title>
+</head>
+<body>
+    <h2>Apply for: {{ job['title'] }}</h2>
+    <p><strong>Required Skills:</strong> {{ job['required_skills'] }}</p>
+    <p><strong>Minimum Experience:</strong> {{ job['min_experience'] }} year(s)</p>
+    <hr>
+
+    {% if error %}
+        <p style="color: red;">{{ error }}</p>
+    {% endif %}
+
+    <form method="POST" enctype="multipart/form-data">
+        <label>Upload Resume (PDF or DOCX only, max 5 MB):</label><br><br>
+        <input type="file" name="resume" accept=".pdf,.docx" required><br><br>
+        <button type="submit">Submit Application</button>
+    </form>
+
+    <p><a href="/">Back to Dashboard</a></p>
+</body>
+</html>

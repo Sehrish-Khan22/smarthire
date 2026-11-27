@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Application Analysis - SmartHire</title>
+</head>
+<body>
+    <h2>AI Resume Evaluation</h2>
+    <p><a href="/">Back to Dashboard</a> | <a href="/logout">Logout</a></p>
+    <hr>
+
+    <p><strong>Job Title:</strong> {{ app_data['job_title'] }}</p>
+    <p><strong>Applicant:</strong> {{ app_data['applicant_name'] }}</p>
+    <p><strong>Resume File:</strong> {{ app_data['filename'] }}</p>
+    <p><strong>Match Score:</strong>
+        {% if app_data['match_score'] is not none %}
+            <strong>{{ app_data['match_score'] }} / 100</strong>
+        {% else %}
+            Not scored yet
+        {% endif %}
+    </p>
+
+    {% if app_data['ai_summary'] %}
+        <h3>AI Fit Summary</h3>
+        <p>{{ app_data['ai_summary'] }}</p>
+    {% endif %}
+
+    {% if role == 'Recruiter' and questions %}
+        <h3>Suggested Interview Questions</h3>
+        <ul>
+            {% for q in questions %}
+                <li>{{ q }}</li>
+            {% endfor %}
+        </ul>
+    {% endif %}
+
+    {% if role == 'Applicant' and feedback %}
+        <h3>Resume Improvement Feedback</h3>
+        <ul>
+            {% for tip in feedback %}
+                <li>{{ tip }}</li>
+            {% endfor %}
+        </ul>
+    {% endif %}
+
+    <details style="margin-top: 20px;">
+        <summary><strong>View Extracted Resume Text</strong></summary>
+        <pre style="white-space: pre-wrap; background: #f4f4f4; padding: 10px;">{{ app_data['extracted_text'] }}</pre>
+    </details>
+</body>
+</html>
