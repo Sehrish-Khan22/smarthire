@@ -1,0 +1,158 @@
+
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+  background-color: #EAF4F4;
+  color: #222831;
+  line-height: 1.6;
+  padding: 20px;
+}
+
+/* Main container for centered forms and pages */
+.container {
+  max-width: 820px;
+  margin: 30px auto;
+  background: #ffffff;
+  padding: 28px 32px;
+  border-radius: 10px;
+  box-shadow: 0 4px 14px rgba(31, 58, 95, 0.1);
+}
+
+.auth-container {
+  max-width: 420px;
+}
+
+/* Headings */
+h1, h2, h3 {
+  color: #1F3A5F;
+  margin-bottom: 16px;
+}
+
+h2 {
+  font-size: 1.5rem;
+  border-bottom: 2px solid #cfe0e2;
+  padding-bottom: 8px;
+}
+
+/* Forms */
+label {
+  display: block;
+  font-weight: 600;
+  margin-bottom: 6px;
+  margin-top: 14px;
+  color: #222831;
+}
+
+input[type="text"],
+input[type="email"],
+input[type="password"],
+input[type="file"],
+textarea,
+select {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid #b9d3d6;
+  border-radius: 6px;
+  font-size: 0.95rem;
+  font-family: inherit;
+  background-color: #fff;
+  color: #222831;
+}
+
+input:focus,
+textarea:focus,
+select:focus {
+  outline: none;
+  border-color: #5AA9E6;
+  box-shadow: 0 0 0 3px rgba(90, 169, 230, 0.3);
+}
+
+/* Buttons */
+button,
+.btn {
+  display: inline-block;
+  margin-top: 18px;
+  padding: 10px 18px;
+  background-color: #1F3A5F;
+  color: #ffffff;
+  border: none;
+  border-radius: 6px;
+  font-size: 0.95rem;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color 0.2s;
+}
+
+button:hover,
+.btn:hover {
+  background-color: #17304f;
+}
+
+.btn-secondary {
+  background-color: #5AA9E6;
+  color: #1F3A5F;
+}
+
+.btn-secondary:hover {
+  background-color: #3b8ccc;
+  color: #ffffff;
+}
+
+/* Links */
+a {
+  color: #3b8ccc;
+  text-decoration: none;
+}
+
+a:hover {
+  text-decoration: underline;
+}
+
+/* Error / Alert messages */
+.error {
+  color: #b91c1c;
+  background-color: #fee2e2;
+  border: 1px solid #fca5a5;
+  padding: 10px 12px;
+  border-radius: 6px;
+  margin-bottom: 14px;
+}
+
+/* Cards (for jobs and applications on dashboard) */
+.card {
+  background: #EAF4F4;
+  border: 1px solid #cfe0e2;
+  border-radius: 8px;
+  padding: 16px 20px;
+  margin-bottom: 14px;
+}
+
+/* Navbar / Top links */
+.nav {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  max-width: 820px;
+  margin: 0 auto 10px auto;
+  padding: 12px 20px;
+  background: #1F3A5F;
+  color: #ffffff;
+  border-radius: 8px;
+}
+
+.nav a {
+  color: #EAF4F4;
+  margin-left: 14px;
+  font-weight: 500;
+}
+
+.nav a:hover {
+  color: #5AA9E6;
+}

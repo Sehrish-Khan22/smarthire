@@ -2,8 +2,10 @@
 <html>
 <head>
     <title>Login - SmartHire</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
 <body>
+ <div class = "container auth-container">
     <h2>Login to SmartHire</h2>
     {% if error %}
         <p style="color: red;">{{ error }}</p>
@@ -18,5 +20,6 @@
         <button type="submit">Login</button>
     </form>
     <p>New to SmartHire? <a href="/register">Create an account</a></p>
+</div>
 </body>
 </html>
