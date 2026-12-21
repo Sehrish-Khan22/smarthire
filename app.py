@@ -1,6 +1,6 @@
 import json
 import os
-import sqlite3
+from database import init_db, get_db
 import fitz  # PyMuPDF
 from docx import Document
 from flask import Flask, render_template, request, redirect, url_for, session
@@ -41,10 +41,8 @@ def extract_resume_text(filepath, ext):
     return ""
 
 
-def get_db_connection():
-    conn = sqlite3.connect("smarthire.db")
-    conn.row_factory = sqlite3.Row
-    return conn
+def get_db_connection():    
+    return get_db()
 
 
 def _run_and_save_ai_analysis(conn, app_row):
