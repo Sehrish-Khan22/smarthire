@@ -68,10 +68,31 @@ def get_db():
     return DBConnection()
 
 
-def _ensure_column(cursor, table: str, column: str, col_def: str):
-    existing = [row[1] for row in cursor.execute(f"PRAGMA table_info({table})").fetchall()]
-    if column not in existing:
-        cursor.execute(f"ALTER TABLE {table} ADD COLUMN {column} {col_def}")
+def _ensure_column(conn, cursor, table: str, column: str, col_def: str):
+    if conn.is_postgres:
+        cursor.execute(
+            """
+            SELECT column_name
+            FROM information_schema.columns
+            WHERE table_schema = 'public'
+              AND table_name = ?
+              AND column_name = ?
+            """,
+            (table, column),
+        )
+        exists = cursor.fetchone() is not None
+        if not exists:
+            cursor.execute(f"ALTER TABLE {table} ADD COLUMN {column} {col_def}")
+    else:
+        rows = cursor.execute(f"PRAGMA table_info({table})").fetchall()
+        existing = []
+        for row in rows:
+            if isinstance(row, dict):
+                existing.append(row.get("name"))
+            else:
+                existing.append(row[1])
+        if column not in existing:
+            cursor.execute(f"ALTER TABLE {table} ADD COLUMN {column} {col_def}")
 
 
 def init_db():
@@ -114,15 +135,26 @@ def init_db():
             ai_summary TEXT,
             interview_questions TEXT,
             resume_feedback TEXT,
+            status_updated_at TEXT,
+            last_email_status TEXT,
+            last_email_error TEXT,
             FOREIGN KEY (job_id) REFERENCES jobs (id),
             FOREIGN KEY (applicant_id) REFERENCES users (id)
         )
     """)
 
-    _ensure_column(cursor, "applications", "match_score", "INTEGER")
-    _ensure_column(cursor, "applications", "ai_summary", "TEXT")
-    _ensure_column(cursor, "applications", "interview_questions", "TEXT")
-    _ensure_column(cursor, "applications", "resume_feedback", "TEXT")
+    columns_to_ensure = [
+        ("match_score", "INTEGER"),
+        ("ai_summary", "TEXT"),
+        ("interview_questions", "TEXT"),
+        ("resume_feedback", "TEXT"),
+        ("status_updated_at", "TEXT"),
+        ("last_email_status", "TEXT"),
+        ("last_email_error", "TEXT"),
+    ]
+
+    for col_name, col_def in columns_to_ensure:
+        _ensure_column(conn, cursor, "applications", col_name, col_def)
 
     conn.commit()
     conn.close()
