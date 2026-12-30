@@ -1,10 +1,13 @@
 import json
 import os
+import urllib.request
+import re
 from typing import List
 from pydantic import BaseModel, Field
 from google import genai
 from google.genai import types
 from groq import Groq
+
 
 
 
@@ -130,6 +133,117 @@ def analyze_resume(
     )
 
 
+def _extract_json_object(text: str) -> dict:
+    if not text:
+        return {"technical": [], "behavioral": []}
+    cleaned = re.sub(r"```(?:json)?|```", "", text).strip()
+    try:
+        data = json.loads(cleaned)
+        if isinstance(data, dict):
+            return {
+                "technical": [str(x).strip() for x in data.get("technical", []) if str(x).strip()],
+                "behavioral": [str(x).strip() for x in data.get("behavioral", []) if str(x).strip()],
+            }
+    except Exception:
+        pass
+    return {"technical": [], "behavioral": [cleaned]}
+
+
+def generate_interview_questions(
+    job_title: str,
+    job_description: str,
+    required_skills: str,
+    resume_text: str = "",
+    ai_summary: str = "",
+) -> dict:
+    prompt = f"""
+You are a senior technical recruiter. Generate tailored interview questions for a shortlisted applicant.
+
+Job Title: {job_title}
+Required Skills: {required_skills}
+Job Description: {job_description}
+AI Resume Summary: {ai_summary}
+Resume Excerpt: {(resume_text or "")[:2500]}
+
+Return STRICT JSON only in this exact schema:
+{{
+  "technical": [
+    "question 1",
+    "question 2",
+    "question 3",
+    "question 4",
+    "question 5"
+  ],
+  "behavioral": [
+    "question 1",
+    "question 2",
+    "question 3"
+  ]
+}}
+""".strip()
+
+    # 1. Try Gemini first (if configured)
+    gemini_key = os.getenv("GEMINI_API_KEY")
+    if gemini_key:
+        try:
+            from google import genai
+            client = genai.Client(api_key=gemini_key)
+            resp = client.models.generate_content(
+                model=os.getenv("GEMINI_MODEL", "gemini-2.5-flash"),
+                contents=prompt,
+            )
+            parsed = _extract_json_object(getattr(resp, "text", "") or "")
+            if parsed["technical"] or parsed["behavioral"]:
+                return parsed
+        except Exception:
+            pass
+
+    # 2. Fallback to Groq (if configured)
+    groq_key = os.getenv("GROQ_API_KEY")
+    if groq_key:
+        try:
+            import urllib.request
+            payload = json.dumps({
+                "model": os.getenv("GROQ_MODEL", "llama-3.3-70b-versatile"),
+                "messages": [{"role": "user", "content": prompt}],
+                "temperature": 0.4,
+            }).encode("utf-8")
+            req = urllib.request.Request(
+                "https://api.groq.com/openai/v1/chat/completions",
+                data=payload,
+                headers={
+                    "Authorization": f"Bearer {groq_key}",
+                    "Content-Type": "application/json",
+                },
+                method="POST",
+            )
+            with urllib.request.urlopen(req, timeout=25) as res:
+                body = json.loads(res.read().decode("utf-8"))
+                content = body["choices"][0]["message"]["content"]
+                parsed = _extract_json_object(content)
+                if parsed["technical"] or parsed["behavioral"]:
+                    return parsed
+        except Exception:
+            pass
+
+    # 3. Deterministic fallback so the UI never breaks
+    skills_label = required_skills or job_title
+    return {
+        "technical": [
+            f"Walk through a project where you applied {skills_label} under real constraints.",
+            f"How do you debug production issues in a {job_title} stack?",
+            f"Which trade-offs did you make in your most recent system design?",
+            f"How do you verify data integrity and handle edge cases in your code?",
+            f"What automated tests or checks do you run before shipping?",
+        ],
+        "behavioral": [
+            "Tell me about a time you disagreed with a teammate on technical direction.",
+            "Describe a deadline crunch where scope changed mid-sprint.",
+            "What feedback improved your engineering habits the most?",
+        ],
+    }
+
+
 def _local_fallback_analysis(
     job_title: str,
     required_skills: str,
@@ -204,3 +318,57 @@ def _local_fallback_analysis(
         "AI analysis unavailable. Set GEMINI_API_KEY or GROQ_API_KEY in your environment. "
         + (" | ".join(errors) if errors else "")
     )
+    def generate_interview_questions(
+    job_title: str,
+    job_description: str = "",
+    required_skills: str = "",
+    resume_text: str = "",
+    ai_summary: str = "",
+):
+    prompt = f"""
+Generate 5 tailored interview questions (mix of technical and behavioral) for this candidate.
+Return ONLY a valid JSON list of strings.
+
+Job Title: {job_title}
+Required Skills: {required_skills}
+Job Description: {job_description[:800]}
+Candidate Summary: {ai_summary[:600]}
+Resume Excerpt: {resume_text[:1200]}
+""".strip()
+
+    groq_key = os.getenv("GROQ_API_KEY")
+    if groq_key:
+        try:
+            req = urllib.request.Request(
+                "https://api.groq.com/openai/v1/chat/completions",
+                data=json.dumps(
+                    {
+                        "model": "llama-3.3-70b-versatile",
+                        "messages": [{"role": "user", "content": prompt}],
+                        "temperature": 0.4,
+                    }
+                ).encode("utf-8"),
+                headers={
+                    "Authorization": f"Bearer {groq_key}",
+                    "Content-Type": "application/json",
+                },
+                method="POST",
+            )
+            with urllib.request.urlopen(req, timeout=20) as resp:
+                payload = json.loads(resp.read().decode("utf-8"))
+                content = payload["choices"][0]["message"]["content"].strip()
+                cleaned = content.removeprefix("```json").removeprefix("```").removesuffix("```").strip()
+                parsed = json.loads(cleaned)
+                if isinstance(parsed, list) and parsed:
+                    return [str(q) for q in parsed[:6]]
+        except Exception:
+            pass
+
+    skills_label = required_skills.strip() or "the core stack"
+    return [
+        f"Walk through a project where you used {skills_label} in production.",
+        f"How would you approach debugging a performance issue in a {job_title or 'role'} workflow?",
+        "Tell me about a time you disagreed with a teammate on a technical decision and how you resolved it.",
+        "Which part of your resume best prepares you for the day-to-day demands of this role?",
+        "How do you prioritize tasks when deadlines and bug reports arrive at the same time?",
+    ]
