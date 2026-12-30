@@ -243,6 +243,60 @@ Return STRICT JSON only in this exact schema:
         ],
     }
 
+def generate_interview_questions(
+    job_title: str,
+    job_description: str = "",
+    required_skills: str = "",
+    resume_text: str = "",
+    ai_summary: str = "",
+):
+    prompt = f"""
+Generate 5 tailored interview questions (mix of technical and behavioral) for this candidate.
+Return ONLY a valid JSON list of strings.
+
+Job Title: {job_title}
+Required Skills: {required_skills}
+Job Description: {job_description[:800]}
+Candidate Summary: {ai_summary[:600]}
+Resume Excerpt: {resume_text[:1200]}
+""".strip()
+
+    groq_key = os.getenv("GROQ_API_KEY")
+    if groq_key:
+        try:
+            req = urllib.request.Request(
+                "https://api.groq.com/openai/v1/chat/completions",
+                data=json.dumps(
+                    {
+                        "model": "llama-3.3-70b-versatile",
+                        "messages": [{"role": "user", "content": prompt}],
+                        "temperature": 0.4,
+                    }
+                ).encode("utf-8"),
+                headers={
+                    "Authorization": f"Bearer {groq_key}",
+                    "Content-Type": "application/json",
+                },
+                method="POST",
+            )
+            with urllib.request.urlopen(req, timeout=20) as resp:
+                payload = json.loads(resp.read().decode("utf-8"))
+                content = payload["choices"][0]["message"]["content"].strip()
+                cleaned = content.removeprefix("```json").removeprefix("```").removesuffix("```").strip()
+                parsed = json.loads(cleaned)
+                if isinstance(parsed, list) and parsed:
+                    return [str(q) for q in parsed[:6]]
+        except Exception:
+            pass
+
+    skills_label = required_skills.strip() or "the core stack"
+    return [
+        f"Walk through a project where you used {skills_label} in production.",
+        f"How would you approach debugging a performance issue in a {job_title or 'role'} workflow?",
+        "Tell me about a time you disagreed with a teammate on a technical decision and how you resolved it.",
+        "Which part of your resume best prepares you for the day-to-day demands of this role?",
+        "How do you prioritize tasks when deadlines and bug reports arrive at the same time?",
+    ]
 
 def _local_fallback_analysis(
     job_title: str,
@@ -318,57 +372,4 @@ def _local_fallback_analysis(
         "AI analysis unavailable. Set GEMINI_API_KEY or GROQ_API_KEY in your environment. "
         + (" | ".join(errors) if errors else "")
     )
-    def generate_interview_questions(
-    job_title: str,
-    job_description: str = "",
-    required_skills: str = "",
-    resume_text: str = "",
-    ai_summary: str = "",
-):
-    prompt = f"""
-Generate 5 tailored interview questions (mix of technical and behavioral) for this candidate.
-Return ONLY a valid JSON list of strings.
-
-Job Title: {job_title}
-Required Skills: {required_skills}
-Job Description: {job_description[:800]}
-Candidate Summary: {ai_summary[:600]}
-Resume Excerpt: {resume_text[:1200]}
-""".strip()
-
-    groq_key = os.getenv("GROQ_API_KEY")
-    if groq_key:
-        try:
-            req = urllib.request.Request(
-                "https://api.groq.com/openai/v1/chat/completions",
-                data=json.dumps(
-                    {
-                        "model": "llama-3.3-70b-versatile",
-                        "messages": [{"role": "user", "content": prompt}],
-                        "temperature": 0.4,
-                    }
-                ).encode("utf-8"),
-                headers={
-                    "Authorization": f"Bearer {groq_key}",
-                    "Content-Type": "application/json",
-                },
-                method="POST",
-            )
-            with urllib.request.urlopen(req, timeout=20) as resp:
-                payload = json.loads(resp.read().decode("utf-8"))
-                content = payload["choices"][0]["message"]["content"].strip()
-                cleaned = content.removeprefix("```json").removeprefix("```").removesuffix("```").strip()
-                parsed = json.loads(cleaned)
-                if isinstance(parsed, list) and parsed:
-                    return [str(q) for q in parsed[:6]]
-        except Exception:
-            pass
-
-    skills_label = required_skills.strip() or "the core stack"
-    return [
-        f"Walk through a project where you used {skills_label} in production.",
-        f"How would you approach debugging a performance issue in a {job_title or 'role'} workflow?",
-        "Tell me about a time you disagreed with a teammate on a technical decision and how you resolved it.",
-        "Which part of your resume best prepares you for the day-to-day demands of this role?",
-        "How do you prioritize tasks when deadlines and bug reports arrive at the same time?",
-    ]
+    
