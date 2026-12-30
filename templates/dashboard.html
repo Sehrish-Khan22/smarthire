@@ -3,6 +3,23 @@
 <head>
     <title>Dashboard - SmartHire</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <script src="{{ url_for('static', filename='theme.js') }}">
+    
+  function filterCards() {
+    const query = document.getElementById("searchInput").value.toLowerCase();
+    const status = document.getElementById("statusFilter").value.toLowerCase();
+    const cards = document.querySelectorAll(".filter-item");
+
+    cards.forEach(function (card) {
+      const text = card.textContent.toLowerCase();
+      const cardStatus = (card.getAttribute("data-status") || "").toLowerCase();
+      const matchesText = text.includes(query);
+      const matchesStatus = !status || cardStatus === status;
+      card.style.display = matchesText && matchesStatus ? "" : "none";
+    });
+  }
+
+    </script>
 </head>
 <body>
     <h2>Welcome, {{ username }} ({{ role }})</h2>
@@ -81,7 +98,7 @@
         <h3>Open Jobs Available</h3>
         {% if jobs %}
             {% for job in jobs %}
-                <div style="border: 1px solid #ccc; padding: 12px; margin-bottom: 12px;">
+                <div class="card filter-item" data-status="{{ job.status|lower if job.status else '' }}">
                     <h4>{{ job['title'] }}</h4>
                     <p><strong>Description:</strong> {{ job['description'] }}</p>
                     <p><strong>Required Skills:</strong> {{ job['required_skills'] }}</p>
@@ -121,5 +138,33 @@
             <p>You haven't applied to any jobs yet.</p>
         {% endif %}
     {% endif %}
+<div style="display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 20px;">
+  <input
+    type="text"
+    id="searchInput"
+    placeholder="Search jobs or candidates..."
+    onkeyup="filterCards()"
+    style="flex: 2; min-width: 220px;"
+  >
+  <select id="statusFilter" onchange="filterCards()" style="flex: 1; min-width: 160px;">
+    <option value="">All Statuses</option>
+    <option value="applied">Applied</option>
+    <option value="shortlisted">Shortlisted</option>
+    <option value="interview">Interview</option>
+    <option value="hired">Hired</option>
+    <option value="rejected">Rejected</option>
+  </select>
+</div>
+<nav class="navbar">
+  <a href="{{ url_for('dashboard') }}" class="brand-logo" style="margin-left: 0;">Smart Hire</a>
+  <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
+    <a href="{{ url_for('dashboard') }}">Dashboard</a>
+    <a href="{{ url_for('create_job') }}">Post Job</a>
+    <button type="button" id="theme-toggle-btn" class="btn-accent" onclick="toggleTheme()" style="margin-top: 0; padding: 8px 14px;">
+      Dark Mode
+    </button>
+    <a href="{{ url_for('logout') }}">Logout</a>
+  </div>
+</nav>
 </body>
 </html>

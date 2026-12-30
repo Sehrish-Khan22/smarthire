@@ -3,8 +3,48 @@
 <head>
     <title>Application Analysis - SmartHire</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <script src="{{ url_for('static', filename='theme.js') }}"></script>
 </head>
 <body>
+    <div class="card">
+  <h3>Application Status &amp; Notifications</h3>
+  <p>Current status: <strong>{{ app.status|capitalize }}</strong></p>
+  {% if app.last_email_status %}
+    <p>Email status: <code>{{ app.last_email_status }}</code></p>
+  {% endif %}
+
+  <form method="POST" action="{{ url_for('update_application_status', app_id=app.id) }}">
+    <select name="status">
+      <option value="received" {% if app.status == 'received' %}selected{% endif %}>Received</option>
+      <option value="shortlisted" {% if app.status == 'shortlisted' %}selected{% endif %}>Shortlisted</option>
+      <option value="rejected" {% if app.status == 'rejected' %}selected{% endif %}>Rejected</option>
+    </select>
+    <button type="submit">Update &amp; Notify</button>
+  </form>
+</div>
+
+{% if app.status == 'shortlisted' or questions.technical or questions.behavioral %}
+<div class="card">
+  <h3>Tailored Interview Questions</h3>
+  <form method="POST" action="{{ url_for('generate_questions_route', app_id=app.id) }}">
+    <button type="submit">Regenerate Questions</button>
+  </form>
+
+  <h4>Technical</h4>
+  <ul>
+    {% for q in questions.technical %}
+      <li class="filter-item">{{ q }}</li>
+    {% endfor %}
+  </ul>
+
+  <h4>Behavioral</h4>
+  <ul>
+    {% for q in questions.behavioral %}
+      <li class="filter-item">{{ q }}</li>
+    {% endfor %}
+  </ul>
+</div>
+{% endif %}
     <h2>AI Resume Evaluation</h2>
     <p><a href="/">Back to Dashboard</a> | <a href="/logout">Logout</a></p>
     <hr>
@@ -47,5 +87,16 @@
         <summary><strong>View Extracted Resume Text</strong></summary>
         <pre style="white-space: pre-wrap; background: #f4f4f4; padding: 10px;">{{ app_data['extracted_text'] }}</pre>
     </details>
+<nav class="navbar">
+  <a href="{{ url_for('dashboard') }}" class="brand-logo" style="margin-left: 0;">Smart Hire</a>
+  <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
+    <a href="{{ url_for('dashboard') }}">Dashboard</a>
+    <a href="{{ url_for('create_job') }}">Post Job</a>
+    <button type="button" id="theme-toggle-btn" class="btn-accent" onclick="toggleTheme()" style="margin-top: 0; padding: 8px 14px;">
+      Dark Mode
+    </button>
+    <a href="{{ url_for('logout') }}">Logout</a>
+  </div>
+</nav>
 </body>
 </html>

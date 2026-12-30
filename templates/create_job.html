@@ -3,6 +3,7 @@
 <head>
     <title>Post a Job - SmartHire</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <script src="{{ url_for('static', filename='theme.js') }}"></script>
 </head>
 <body>
     <h2>Create a New Job Posting</h2>
@@ -22,5 +23,16 @@
         <button type="submit">Publish Job</button>
     </form>
     <p><a href="/">Back to Dashboard</a></p>
+<nav class="navbar">
+  <a href="{{ url_for('dashboard') }}" class="brand-logo" style="margin-left: 0;">Smart Hire</a>
+  <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
+    <a href="{{ url_for('dashboard') }}">Dashboard</a>
+    <a href="{{ url_for('create_job') }}">Post Job</a>
+    <button type="button" id="theme-toggle-btn" class="btn-accent" onclick="toggleTheme()" style="margin-top: 0; padding: 8px 14px;">
+      Dark Mode
+    </button>
+    <a href="{{ url_for('logout') }}">Logout</a>
+  </div>
+</nav>
 </body>
 </html>
