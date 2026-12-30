@@ -111,6 +111,14 @@ def home():
                ORDER BY a.id DESC""",
             (session["user_id"],),
         ).fetchall()
+     @app.route("/dashboard")
+def dashboard():
+    return redirect(url_for("home"))
+
+
+@app.route("/applications/<int:app_id>/details")
+def application_details(app_id: int):
+    return redirect(url_for("view_application", app_id=app_id))
 
     conn.close()
 
