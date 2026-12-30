@@ -9,6 +9,10 @@ from werkzeug.utils import secure_filename
 from ai_analyzer import analyze_resume
 from database import init_db
 from dotenv import load_dotenv
+from datetime import datetime, timezone
+from flask import flash, redirect, render_template, request, url_for
+from ai_analyzer import generate_interview_questions
+from email_service import send_application_status_email
 
 load_dotenv()
 
@@ -264,6 +268,119 @@ def delete_job(job_id):
     return redirect(url_for("home"))
 
 
+def _record_email_result(conn, app_id: int, sent: bool, detail: str):
+    now_iso = datetime.now(timezone.utc).isoformat()
+    state = detail if sent else f"failed:{detail[:180]}"
+    conn.execute(
+        """
+        UPDATE applications
+        SET status_updated_at = ?, last_email_status = ?, last_email_error = ?
+        WHERE id = ?
+        """,
+        (now_iso, state, None if sent else detail[:400], app_id),
+    )
+
+
+def _fetch_application_with_context(conn, app_id: int):
+    row = conn.execute(
+        """
+        SELECT a.*,
+               j.title AS job_title,
+               j.description AS job_description,
+               j.required_skills AS required_skills,
+               u.username AS applicant_name,
+               u.email AS applicant_email
+        FROM applications a
+        JOIN jobs j ON j.id = a.job_id
+        LEFT JOIN users u ON u.id = a.user_id
+        WHERE a.id = ?
+        """,
+        (app_id,),
+    ).fetchone()
+    return dict(row) if row else None
+
+
+
+@app.route("/applications/<int:app_id>/status", methods=["POST"])
+def update_application_status(app_id: int):
+    new_status = (request.form.get("status") or "").strip().lower()
+    if new_status not in {"received", "shortlisted", "rejected"}:
+        flash("Invalid application status.", "error")
+        return redirect(url_for("application_details", app_id=app_id))
+
+    conn = get_db()
+    try:
+        app_data = _fetch_application_with_context(conn, app_id)
+        if not app_data:
+            flash("Application not found.", "error")
+            return redirect(url_for("dashboard"))
+
+        conn.execute(
+            "UPDATE applications SET status = ? WHERE id = ?",
+            (new_status, app_id),
+        )
+
+        # Auto-generate tailored interview questions on shortlist if none exist yet
+        if new_status == "shortlisted" and not app_data.get("interview_questions"):
+            questions = generate_interview_questions(
+                job_title=app_data.get("job_title", ""),
+                job_description=app_data.get("job_description", ""),
+                required_skills=app_data.get("required_skills", ""),
+                resume_text=app_data.get("resume_text", ""),
+                ai_summary=app_data.get("ai_summary", ""),
+            )
+            conn.execute(
+                "UPDATE applications SET interview_questions = ? WHERE id = ?",
+                (json.dumps(questions), app_id),
+            )
+
+        sent, detail = send_application_status_email(
+            to_email=app_data.get("applicant_email", ""),
+            applicant_name=app_data.get("applicant_name", ""),
+            job_title=app_data.get("job_title", ""),
+            status=new_status,
+        )
+        _record_email_result(conn, app_id, sent, detail)
+        conn.commit()
+
+        flash(
+            f"Status updated to {new_status}."
+            + (" Email sent." if sent else f" (Email note: {detail})"),
+            "success" if sent else "warning",
+        )
+    finally:
+        conn.close()
+
+    return redirect(url_for("application_details", app_id=app_id))
+
+
+@app.route("/applications/<int:app_id>/generate-questions", methods=["POST"])
+def generate_questions_route(app_id: int):
+    conn = get_db()
+    try:
+        app_data = _fetch_application_with_context(conn, app_id)
+        if not app_data:
+            flash("Application not found.", "error")
+            return redirect(url_for("dashboard"))
+
+        questions = generate_interview_questions(
+            job_title=app_data.get("job_title", ""),
+            job_description=app_data.get("job_description", ""),
+            required_skills=app_data.get("required_skills", ""),
+            resume_text=app_data.get("resume_text", ""),
+            ai_summary=app_data.get("ai_summary", ""),
+        )
+        conn.execute(
+            "UPDATE applications SET interview_questions = ? WHERE id = ?",
+            (json.dumps(questions), app_id),
+        )
+        conn.commit()
+        flash("Tailored interview questions generated.", "success")
+    finally:
+        conn.close()
+
+    return redirect(url_for("application_details", app_id=app_id))
+
 # --- APPLICATION & AI EVALUATION ROUTES ---
 
 @app.route("/jobs/apply/<int:job_id>", methods=["GET", "POST"])
@@ -307,13 +424,22 @@ def apply_job(job_id):
                     error = "Could not extract readable text from the uploaded resume."
                 else:
                     conn = get_db_connection()
+                   if conn.is_postgres:
                     cursor = conn.execute(
-                        """INSERT INTO applications (job_id, applicant_id, filename, extracted_text)
-                           VALUES (?, ?, ?, ?)""",
-                        (job_id, session["user_id"], saved_name, extracted_text),
+                   """INSERT INTO applications (job_id, applicant_id, filename, extracted_text)
+                   VALUES (?, ?, ?, ?) RETURNING id""",
+                   (job_id, session["user_id"], saved_name, extracted_text),
                     )
-                    app_id = cursor.lastrowid
-                    conn.commit()
+                    row = cursor.fetchone()
+                   app_id = row["id"] if isinstance(row, dict) else row[0]
+             else:
+                cursor = conn.execute(
+                """INSERT INTO applications (job_id, applicant_id, filename, extracted_text)
+                   VALUES (?, ?, ?, ?)""",
+                 (job_id, session["user_id"], saved_name, extracted_text),
+                   )
+                 app_id = cursor.lastrowid
+                conn.commit()
                     app_row = conn.execute("SELECT * FROM applications WHERE id = ?", (app_id,)).fetchone()
                     if os.environ.get("GEMINI_API_KEY") or os.environ.get("GROQ_API_KEY"):
                         try:

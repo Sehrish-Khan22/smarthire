@@ -29,6 +29,8 @@ class DBCursor:
     @property
     def lastrowid(self):
         if self._is_postgres:
+            if self._cursor.description is None:
+                return None
             row = self._cursor.fetchone()
             if isinstance(row, dict):
                 return row.get("id")
