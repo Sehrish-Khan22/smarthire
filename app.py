@@ -1,17 +1,18 @@
 import json
 import os
-from database import init_db, get_db
-import fitz  # PyMuPDF
-from docx import Document
-from flask import Flask, render_template, request, redirect, url_for, session
-from werkzeug.security import generate_password_hash, check_password_hash
-from werkzeug.utils import secure_filename
-from ai_analyzer import analyze_resume
-from database import init_db
-from dotenv import load_dotenv
+import sqlite3
 from datetime import datetime, timezone
-from flask import flash, redirect, render_template, request, url_for
-from ai_analyzer import generate_interview_questions
+
+import fitz  # PyMuPDF
+import psycopg2
+from docx import Document
+from dotenv import load_dotenv
+from flask import Flask, flash, redirect, render_template, request, session, url_for
+from werkzeug.security import check_password_hash, generate_password_hash
+from werkzeug.utils import secure_filename
+
+from ai_analyzer import analyze_resume, generate_interview_questions
+from database import get_db, init_db
 from email_service import send_application_status_email
 
 load_dotenv()
@@ -45,7 +46,7 @@ def extract_resume_text(filepath, ext):
     return ""
 
 
-def get_db_connection():    
+def get_db_connection():
     return get_db()
 
 
@@ -142,7 +143,8 @@ def register():
             conn.commit()
             conn.close()
             return redirect(url_for("login"))
-        except sqlite3.IntegrityError:
+        except (sqlite3.IntegrityError, psycopg2.IntegrityError):
+            conn.rollback()
             conn.close()
             error = "An account with that email already exists."
 
@@ -292,13 +294,12 @@ def _fetch_application_with_context(conn, app_id: int):
                u.email AS applicant_email
         FROM applications a
         JOIN jobs j ON j.id = a.job_id
-        LEFT JOIN users u ON u.id = a.user_id
+        LEFT JOIN users u ON u.id = a.applicant_id
         WHERE a.id = ?
         """,
         (app_id,),
     ).fetchone()
     return dict(row) if row else None
-
 
 
 @app.route("/applications/<int:app_id>/status", methods=["POST"])
@@ -326,7 +327,7 @@ def update_application_status(app_id: int):
                 job_title=app_data.get("job_title", ""),
                 job_description=app_data.get("job_description", ""),
                 required_skills=app_data.get("required_skills", ""),
-                resume_text=app_data.get("resume_text", ""),
+                resume_text=app_data.get("extracted_text", ""),
                 ai_summary=app_data.get("ai_summary", ""),
             )
             conn.execute(
@@ -367,7 +368,7 @@ def generate_questions_route(app_id: int):
             job_title=app_data.get("job_title", ""),
             job_description=app_data.get("job_description", ""),
             required_skills=app_data.get("required_skills", ""),
-            resume_text=app_data.get("resume_text", ""),
+            resume_text=app_data.get("extracted_text", ""),
             ai_summary=app_data.get("ai_summary", ""),
         )
         conn.execute(
@@ -380,6 +381,7 @@ def generate_questions_route(app_id: int):
         conn.close()
 
     return redirect(url_for("application_details", app_id=app_id))
+
 
 # --- APPLICATION & AI EVALUATION ROUTES ---
 
@@ -424,22 +426,22 @@ def apply_job(job_id):
                     error = "Could not extract readable text from the uploaded resume."
                 else:
                     conn = get_db_connection()
-                   if conn.is_postgres:
-                    cursor = conn.execute(
-                   """INSERT INTO applications (job_id, applicant_id, filename, extracted_text)
-                   VALUES (?, ?, ?, ?) RETURNING id""",
-                   (job_id, session["user_id"], saved_name, extracted_text),
-                    )
-                    row = cursor.fetchone()
-                   app_id = row["id"] if isinstance(row, dict) else row[0]
-             else:
-                cursor = conn.execute(
-                """INSERT INTO applications (job_id, applicant_id, filename, extracted_text)
-                   VALUES (?, ?, ?, ?)""",
-                 (job_id, session["user_id"], saved_name, extracted_text),
-                   )
-                 app_id = cursor.lastrowid
-                conn.commit()
+                    if getattr(conn, "is_postgres", False):
+                        cursor = conn.execute(
+                            """INSERT INTO applications (job_id, applicant_id, filename, extracted_text)
+                               VALUES (?, ?, ?, ?) RETURNING id""",
+                            (job_id, session["user_id"], saved_name, extracted_text),
+                        )
+                        row = cursor.fetchone()
+                        app_id = row["id"] if isinstance(row, dict) else row[0]
+                    else:
+                        cursor = conn.execute(
+                            """INSERT INTO applications (job_id, applicant_id, filename, extracted_text)
+                               VALUES (?, ?, ?, ?)""",
+                            (job_id, session["user_id"], saved_name, extracted_text),
+                        )
+                        app_id = cursor.lastrowid
+                    conn.commit()
                     app_row = conn.execute("SELECT * FROM applications WHERE id = ?", (app_id,)).fetchone()
                     if os.environ.get("GEMINI_API_KEY") or os.environ.get("GROQ_API_KEY"):
                         try:
