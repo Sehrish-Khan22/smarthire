@@ -112,9 +112,10 @@ def home():
             (session["user_id"],),
         ).fetchall()
 
-       conn.close()
+    conn.close()
 
-    return render_template(
+    
+return render_template(
         "dashboard.html",
         username=session["username"],
         role=session["role"],
