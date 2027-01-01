@@ -112,7 +112,7 @@ def home():
             (session["user_id"],),
         ).fetchall()
 
-   conn.close()
+    conn.close()
 
     return render_template(
         "dashboard.html",
@@ -123,13 +123,16 @@ def home():
         ai_error=ai_error,
     )
 
+
 @app.route("/dashboard")
 def dashboard():
     return redirect(url_for("home"))
 
+
 @app.route("/applications/<int:app_id>/details")
 def application_details(app_id: int):
     return redirect(url_for("view_application", app_id=app_id))
+
 @app.route("/register", methods=["GET", "POST"])
 def register():
     error = None
