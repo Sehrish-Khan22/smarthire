@@ -1,3 +1,6 @@
+Here is your `app_2.py` with only safe JSON parsing and normalization added inside `view_application`—no route names, template names, or function signatures changed.
+
+```python
 import json
 import os
 import sqlite3
@@ -48,6 +51,20 @@ def extract_resume_text(filepath, ext):
 
 def get_db_connection():
     return get_db()
+
+
+def _parse_json_field(raw_value, default):
+    if not raw_value:
+        return default
+    if isinstance(raw_value, (list, dict)):
+        return raw_value
+    try:
+        parsed = json.loads(raw_value)
+        if isinstance(parsed, str):
+            parsed = json.loads(parsed)
+        return parsed
+    except Exception:
+        return default
 
 
 def _run_and_save_ai_analysis(conn, app_row):
@@ -132,6 +149,7 @@ def dashboard():
 @app.route("/applications/<int:app_id>/details")
 def application_details(app_id: int):
     return redirect(url_for("view_application", app_id=app_id))
+
 
 @app.route("/register", methods=["GET", "POST"])
 def register():
@@ -511,8 +529,24 @@ def view_application(app_id):
     if not (is_owner or is_job_recruiter):
         return redirect(url_for("home"))
 
-    questions = json.loads(app_row["interview_questions"]) if app_row["interview_questions"] else []
-    feedback = json.loads(app_row["resume_feedback"]) if app_row["resume_feedback"] else []
+    raw_questions = _parse_json_field(app_row["interview_questions"], [])
+    if isinstance(raw_questions, dict):
+        questions = {
+            "technical": [str(q) for q in (raw_questions.get("technical") or [])],
+            "behavioral": [str(q) for q in (raw_questions.get("behavioral") or [])],
+        }
+    elif isinstance(raw_questions, list):
+        questions = [str(q) for q in raw_questions]
+    else:
+        questions = []
+
+    raw_feedback = _parse_json_field(app_row["resume_feedback"], [])
+    if isinstance(raw_feedback, list):
+        feedback = [str(f) for f in raw_feedback]
+    elif raw_feedback:
+        feedback = [str(raw_feedback)]
+    else:
+        feedback = []
 
     return render_template(
         "application_details.html",
@@ -530,3 +564,4 @@ try:
     init_db()
 except Exception as exc:
     app.logger.warning("Startup init_db skipped/failed: %s", exc)
+```[cite: 21]
