@@ -1,6 +1,3 @@
-Here is your `app_2.py` with only safe JSON parsing and normalization added inside `view_application`—no route names, template names, or function signatures changed.
-
-```python
 import json
 import os
 import sqlite3
