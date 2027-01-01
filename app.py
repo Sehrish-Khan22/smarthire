@@ -548,6 +548,7 @@ def view_application(app_id):
     return render_template(
         "application_details.html",
         role=session["role"],
+        app=app_row,
         app_data=app_row,
         questions=questions,
         feedback=feedback,
